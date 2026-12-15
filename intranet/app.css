@@ -928,7 +928,10 @@ a.row:active {
   scroll-snap-stop: always;
   touch-action: manipulation; /* ダブルタップで画面が拡大されないように */
 }
+/* 動画は枠いっぱいに置き、縦横比を保ったまま全体を収める（画面の形が違っても切れない） */
 .short video {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
