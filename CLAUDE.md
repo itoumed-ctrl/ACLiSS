@@ -4,18 +4,22 @@
 
 院内サーバー版に変更を入れたら、次の3つを必ずすべて更新し、ユーザーに出力する（ユーザーの指示）。
 
-1. **zip**: `npm run build:intranet -- --preview` のあと、次の構成の `acliss-intranet.zip` を作って送る。
-   - `acliss/` … `intranet-dist/` の中身。`acliss/master/` にはユーザーのひな型 `ACLiSSマスタ.xlsx` の
-     「材料」→ `containers.csv`、「オーダ可能項目」→ `test_items.csv` を、UTF-8（BOM付き）のCSVにして入れる。
-     このxlsxは院内のデータなのでリポジトリには入れていない。手元にない時はユーザーに渡してもらう。
-   - `ログ集計ツール.html` … `intranet/log-summary.html` のコピー
-   - `acliss/master/phonebook.csv` … 電話帳のデータがない時は、1行目 `大分類,小分類,内線番号,説明` だけのCSV（UTF-8・BOM付き）。
-     ユーザーから電話帳のデータをもらったら、その内容で作る
-   - `acliss/master/torisetsu.csv` … ケンサのトリセツのPDFをもらっていない時は、1行目 `分類,タイトル,ファイル名,説明,更新日` だけのCSV
-     （UTF-8・BOM付き）。PDFをもらったら `acliss/torisetsu/` に入れ、その一覧で作る。PDFも院内の資料なのでリポジトリには入れない
-   - `acliss/shorts/` … ACLiSS-Shorts のMP4をもらったらここに入れる（ファイル名がタイトル）。動画も院内の資料なのでリポジトリには入れない
+1. **入れ替え用zip**: `npm run build:intranet -- --preview` のあと、**変わったファイルだけ**を入れた
+   `acliss-update.zip` を作って送る（ユーザーの指示。全部入りのzipは送らない）。
+   - サーバーでは `C:\inetpub\wwwroot\acliss-intranet\` にアプリが置いてある。zip の中は `acliss-intranet/` フォルダ1つにし、
+     その下に `intranet-dist/` と同じ並びで、変わったファイルだけを入れる。ユーザーはフォルダごと `wwwroot` にドラッグして上書きする。
+   - `app.js`・`app.css` を変えた時は `index.html` も入れる（読み込みURLの `?v=` が新しくなり、古い表示が残りにくい）。
+   - `master/`・`torisetsu/`・`shorts/`・`web.config` はサーバーにあるものを使っているので、入れない
+     （上書きすると院内のデータが消える）。マスタCSVなどを作り直す時だけ、そのファイルを入れる。
+   - `intranet/log-summary.html` を変えた時は、zip の直下に `ログ集計ツール.html` として入れる。
+   - 送る時に「どのファイルが入っているか」と「上書き後に Ctrl + F5」を添える。
    - zip は日本語のファイル名に UTF-8 フラグを立てて作る（Python の zipfile で `flag_bits |= 0x800`）。
      ロケールが POSIX の環境で `zip` コマンドを使うとフラグが付かず、Windows で展開すると名前が化ける。
+   - 初めから置き直す時（ユーザーに頼まれた時だけ）の全部入りの形: `acliss/` に `intranet-dist/` の中身。
+     `acliss/master/` にはひな型 `ACLiSSマスタ.xlsx` の「材料」→ `containers.csv`、「オーダ可能項目」→ `test_items.csv`
+     （UTF-8・BOM付き）。電話帳・トリセツ一覧はデータがなければ見出し行だけのCSV
+     （`大分類,小分類,内線番号,説明` / `分類,タイトル,ファイル名,説明,更新日`）。xlsx・PDF・MP4・電話帳は院内のデータなので
+     リポジトリには入れない。手元にない時はユーザーに渡してもらう。
 2. **プレビュー**: 同じURLのまま公開し直す。
    - アプリ: `intranet-preview/acliss-preview.html` → https://claude.ai/artifact/3Zq6YrB63hvNcmFxnkRsgM
    - ログ管理ダッシュボード: `intranet-preview/log-dashboard-preview.html` → https://claude.ai/artifact/4P6aHi8wcdkdAWrdHFEyif
