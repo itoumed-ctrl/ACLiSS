@@ -1088,3 +1088,42 @@ a.row:active {
     transition: none;
   }
 }
+
+/* 右へスワイプで戻る時に、左端から出てくる丸い矢印 */
+.swipe-back {
+  position: fixed;
+  top: 50%;
+  left: -2.75rem;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.94);
+  color: var(--navy);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.18);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(0, -50%, 0);
+  transition:
+    opacity 0.15s,
+    transform 0.2s ease-out,
+    background-color 0.15s,
+    color 0.15s;
+}
+.swipe-back svg {
+  width: 1.375rem;
+  height: 1.375rem;
+}
+.swipe-back.show {
+  opacity: 1;
+  transition:
+    opacity 0.15s,
+    background-color 0.15s,
+    color 0.15s;
+}
+.swipe-back.ready {
+  background: var(--navy);
+  color: var(--white);
+}

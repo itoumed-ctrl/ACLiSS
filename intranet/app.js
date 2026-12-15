@@ -845,13 +845,20 @@
         let dragged = false; // 動かした直後のクリック（一時停止）を無視する
         feed.addEventListener("pointerdown", (e) => {
           if (!track || (e.pointerType === "mouse" && e.button !== 0) || e.target.closest("button")) return;
-          drag = { id: e.pointerId, y: e.clientY, t: e.timeStamp, dy: 0, v: 0 };
+          drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, dy: 0, v: 0 };
           dragged = false;
         });
         feed.addEventListener("pointermove", (e) => {
           if (!drag || e.pointerId !== drag.id) return;
           const dy = e.clientY - drag.y;
-          if (!dragged && Math.abs(dy) < 8) return;
+          const dx = e.clientX - drag.x;
+          if (!dragged && Math.abs(dy) < 8 && Math.abs(dx) < 8) return;
+          if (!dragged && Math.abs(dx) > Math.abs(dy)) {
+            // 横向きの動きは「右へスワイプで戻る」に任せる
+            drag = null;
+            dragged = true;
+            return;
+          }
           if (!dragged) {
             dragged = true;
             feed.setPointerCapture(e.pointerId);
@@ -1380,6 +1387,75 @@
     }
   });
 
+  // 左から右へスワイプすると前の画面に戻る（スマホ）。
+  // 画面の左端ぎりぎりから始めた時は、端末やブラウザがもともと持っている「戻る」に任せる（二重に戻らないように）。
+  // 指に合わせて左端から丸い矢印が出てきて、十分引いたら色が付き、離すと戻る
+  const swipeMark = document.createElement("div");
+  swipeMark.className = "swipe-back";
+  swipeMark.setAttribute("aria-hidden", "true");
+  swipeMark.innerHTML = show(icon("back"));
+  document.body.append(swipeMark);
+  const SWIPE_READY = 80; // これだけ右へ動かしたら戻る
+  let swipe = null;
+  let movedInApp = false; // アプリの中で画面を移ったことがあるか（なければ戻る先はホーム）
+
+  function canScrollSideways(el) {
+    for (; el && el !== document.body; el = el.parentElement) {
+      const { overflowX } = getComputedStyle(el);
+      if ((overflowX === "auto" || overflowX === "scroll") && el.scrollWidth > el.clientWidth) return true;
+    }
+    return false;
+  }
+
+  function swipeEnd(go) {
+    if (!swipe) return;
+    const ready = swipe.ready;
+    swipe = null;
+    swipeMark.classList.remove("show", "ready");
+    swipeMark.style.transform = "";
+    if (!go || !ready) return;
+    if (movedInApp) history.back();
+    else location.hash = "#/";
+  }
+
+  document.addEventListener(
+    "touchstart",
+    (e) => {
+      swipe = null;
+      const t = e.touches[0];
+      const home = (location.hash.slice(1).split("?")[0] || "/") === "/";
+      const zoomed = window.visualViewport && window.visualViewport.scale > 1.01;
+      if (e.touches.length !== 1 || home || zoomed || t.clientX < 24 || document.querySelector(".opening")) return;
+      if (e.target.closest("input, textarea, select") || canScrollSideways(e.target)) return;
+      swipe = { x: t.clientX, y: t.clientY, axis: null, ready: false };
+    },
+    { passive: true },
+  );
+  document.addEventListener(
+    "touchmove",
+    (e) => {
+      if (!swipe) return;
+      const t = e.touches[0];
+      const dx = t.clientX - swipe.x;
+      const dy = t.clientY - swipe.y;
+      if (!swipe.axis) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        swipe.axis = dx > 0 && Math.abs(dx) > Math.abs(dy) * 1.5 ? "x" : "y";
+      }
+      if (swipe.axis !== "x") {
+        swipe = null;
+        return;
+      }
+      swipe.ready = dx >= SWIPE_READY;
+      swipeMark.classList.add("show");
+      swipeMark.classList.toggle("ready", swipe.ready);
+      swipeMark.style.transform = `translate3d(${Math.min(Math.max(dx, 0), SWIPE_READY * 1.4) * 0.6}px, -50%, 0)`;
+    },
+    { passive: true },
+  );
+  document.addEventListener("touchend", () => swipeEnd(true));
+  document.addEventListener("touchcancel", () => swipeEnd(false));
+
   // 容器写真が読めない時は枠ごと消す（error は泡立たないので、捕まえる段階で受ける）
   document.addEventListener(
     "error",
@@ -1435,7 +1511,10 @@
     opening.addEventListener("animationend", (e) => e.animationName === "opening-out" && opening.remove());
   }
 
-  window.addEventListener("hashchange", render);
+  window.addEventListener("hashchange", () => {
+    movedInApp = true;
+    render();
+  });
   log("open");
   render();
 })();
