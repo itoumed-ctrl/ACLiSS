@@ -908,15 +908,21 @@ a.row:active {
   background: #000;
   color: var(--white);
 }
+/* 縦に並べた動画を、指の動きに合わせて上下に動かす（スクロールはさせず、1本ずつ送る） */
 .shorts-feed {
   height: 100%;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scroll-snap-type: y mandatory;
-  scrollbar-width: none;
+  overflow: hidden;
+  touch-action: none; /* 指の動きはアプリ側で受け取る（ダブルタップでの拡大も防ぐ） */
+  user-select: none;
+  -webkit-user-select: none;
 }
-.shorts-feed::-webkit-scrollbar {
-  display: none;
+.shorts-track {
+  height: 100%;
+  will-change: transform;
+}
+/* 止まる時に、ほんのわずか行き過ぎて戻る */
+.shorts-track.moving {
+  transition: transform 0.42s cubic-bezier(0.22, 1.12, 0.36, 1);
 }
 .short {
   position: relative;
@@ -924,9 +930,6 @@ a.row:active {
   place-items: center;
   height: 100%;
   overflow: hidden;
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
-  touch-action: manipulation; /* ダブルタップで画面が拡大されないように */
 }
 /* 動画は枠いっぱいに置き、縦横比を保ったまま全体を収める（画面の形が違っても切れない） */
 .short video {
@@ -1079,4 +1082,9 @@ a.row:active {
   margin-top: 1rem;
   font-size: 0.8125rem;
   color: rgb(255 255 255 / 0.6);
+}
+@media (prefers-reduced-motion: reduce) {
+  .shorts-track.moving {
+    transition: none;
+  }
 }

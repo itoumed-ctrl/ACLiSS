@@ -764,7 +764,7 @@
         <button type="button" class="shorts-btn shorts-back" data-back>${icon("back")}戻る</button></div>`,
       mount(root) {
         const feed = root.querySelector("[data-feed]");
-        let observer = null;
+        let track = null;
         let stopped = false;
         let current = -1;
         const played = new Set();
@@ -801,7 +801,7 @@
 
         function render(list) {
           const items = shuffle(list);
-          feed.innerHTML = show([
+          feed.innerHTML = show(html`<div class="shorts-track">${[
             items.map(
               (s, i) => html`<section class="short"><video data-file="${s.file}" playsinline muted loop preload="metadata"></video>
                 <span class="short-play" aria-hidden="true">${icon("play")}</span>
@@ -810,27 +810,108 @@
                 }</section>`,
             ),
             html`<section class="short short-end"><div><p>${items.length}本すべて見ました</p><button type="button" class="primary" data-again-shorts>並びを変えてもう一度</button></div></section>`,
-          ]);
-          feed.scrollTop = 0;
+          ]}</div>`);
+          track = feed.firstElementChild;
           videos().forEach((v) => {
             v.addEventListener("error", () => {
               if (v.getAttribute("src")) v.closest(".short").classList.add("broken");
             });
           });
-          if (observer) observer.disconnect();
-          observer = new IntersectionObserver(
-            (entries) => {
-              for (const e of entries) {
-                if (!e.isIntersecting) continue;
-                const index = [...feed.children].indexOf(e.target);
-                if (index !== current) playAt(index);
-              }
-            },
-            { root: feed, threshold: 0.6 },
-          );
-          [...feed.children].forEach((section) => observer.observe(section));
           feed.querySelector("[data-again-shorts]").addEventListener("click", () => render(list));
+          current = -1;
+          goTo(0, false);
         }
+
+        // ---- ページめくり
+        // ブラウザのスクロールに任せると、勢いよくはじいた時に2本先まで飛ぶことがあるので、
+        // 指の動きは自分で追い、離した時に「1本だけ」前後へ送る。止まる所でほんの少しだけ行き過ぎて戻る
+        const pageH = () => feed.clientHeight;
+        const lastIndex = () => (track ? track.children.length - 1 : 0);
+
+        function place(y, animate) {
+          if (!track) return;
+          track.classList.toggle("moving", animate);
+          track.style.transform = `translate3d(0, ${y}px, 0)`;
+        }
+
+        function goTo(index, animate = true) {
+          const next = Math.max(0, Math.min(lastIndex(), index));
+          place(-next * pageH(), animate);
+          if (next !== current) playAt(next);
+        }
+
+        // 指・マウスでのドラッグ
+        let drag = null;
+        let dragged = false; // 動かした直後のクリック（一時停止）を無視する
+        feed.addEventListener("pointerdown", (e) => {
+          if (!track || (e.pointerType === "mouse" && e.button !== 0) || e.target.closest("button")) return;
+          drag = { id: e.pointerId, y: e.clientY, t: e.timeStamp, dy: 0, v: 0 };
+          dragged = false;
+        });
+        feed.addEventListener("pointermove", (e) => {
+          if (!drag || e.pointerId !== drag.id) return;
+          const dy = e.clientY - drag.y;
+          if (!dragged && Math.abs(dy) < 8) return;
+          if (!dragged) {
+            dragged = true;
+            feed.setPointerCapture(e.pointerId);
+          }
+          const dt = Math.max(1, e.timeStamp - drag.t);
+          drag.v = (dy - drag.dy) / dt; // 直近の速さ（px/ms）
+          drag.dy = dy;
+          drag.t = e.timeStamp;
+          // 最初と最後の先は、引っぱっても少ししか動かない
+          const atEdge = (current === 0 && dy > 0) || (current === lastIndex() && dy < 0);
+          place(-current * pageH() + (atEdge ? dy / 3 : dy), false);
+        });
+        function release(e) {
+          if (!drag || e.pointerId !== drag.id) return;
+          const { dy, v } = drag;
+          drag = null;
+          if (!dragged) return;
+          const far = Math.abs(dy) > pageH() * 0.18;
+          const fast = Math.abs(v) > 0.35 && Math.sign(v) === Math.sign(dy);
+          goTo(e.type === "pointercancel" || !(far || fast) ? current : current + (dy < 0 ? 1 : -1));
+        }
+        feed.addEventListener("pointerup", release);
+        feed.addEventListener("pointercancel", release);
+
+        // マウスホイール・タッチパッド：1回の操作で1本だけ。慣性で続く分は、止まるまで無視する
+        let wheelSum = 0;
+        let wheelLock = false;
+        let wheelTimer = null;
+        feed.addEventListener(
+          "wheel",
+          (e) => {
+            e.preventDefault();
+            clearTimeout(wheelTimer);
+            wheelTimer = setTimeout(() => {
+              wheelLock = false;
+              wheelSum = 0;
+            }, 200);
+            if (wheelLock || !track) return;
+            wheelSum += e.deltaY;
+            if (Math.abs(wheelSum) < 30) return;
+            wheelLock = true;
+            goTo(current + (wheelSum > 0 ? 1 : -1));
+          },
+          { passive: false },
+        );
+
+        // キーボード（PC）：↑↓・PageUp/PageDown
+        function onKey(e) {
+          const step = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1 }[e.key];
+          if (!step || !track) return;
+          e.preventDefault();
+          goTo(current + step);
+        }
+        document.addEventListener("keydown", onKey);
+
+        // 画面の向き・大きさが変わったら、今の動画にぴったり合わせ直す
+        function onResize() {
+          place(-Math.max(0, current) * pageH(), false);
+        }
+        window.addEventListener("resize", onResize);
 
         function togglePause(section, v) {
           if (v.paused) {
@@ -863,6 +944,7 @@
         let lastTap = 0;
         let tapTimer = null;
         feed.addEventListener("click", (e) => {
+          if (dragged) return;
           const section = e.target.closest(".short");
           const v = section && section.querySelector("video");
           if (!v || !v.getAttribute("src")) return;
@@ -894,7 +976,9 @@
           destroy() {
             stopped = true;
             clearTimeout(tapTimer);
-            if (observer) observer.disconnect();
+            clearTimeout(wheelTimer);
+            document.removeEventListener("keydown", onKey);
+            window.removeEventListener("resize", onResize);
             videos().forEach((v) => load(v, false));
           },
         };
