@@ -23,6 +23,7 @@
   --success: #15803d;
   --radius: 12px;
   --appbar-h: 3.25rem;
+  --toolbar-h: 44px;
   --font: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI",
     Meiryo, "Noto Sans JP", sans-serif;
   --mono: ui-monospace, Menlo, Consolas, monospace;
@@ -205,16 +206,22 @@ button {
   border-radius: var(--radius);
   background: var(--white);
 }
+/* 「戻る」「ホーム」の段。スクロールしてもヘッダーのすぐ下に残す */
 .toolbar {
+  position: sticky;
+  top: var(--appbar-h);
+  z-index: 6;
   display: flex;
   justify-content: space-between;
-  margin: -0.5rem;
+  margin: -0.5rem -1rem;
+  padding: 0 0.5rem;
+  background: var(--bg);
 }
 .toolbar > * {
   display: inline-flex;
   align-items: center;
   gap: 0.125rem;
-  min-height: 44px;
+  min-height: var(--toolbar-h);
   padding: 0 0.5rem;
   color: var(--navy);
   font-weight: 600;
@@ -333,10 +340,10 @@ a.row:active {
   background: var(--navy-tint);
 }
 
-/* 検索欄。スクロールしてもヘッダーの下に残る */
+/* 検索欄。スクロールしても「戻る」「ホーム」の段の下に残る */
 .search {
   position: sticky;
-  top: var(--appbar-h);
+  top: calc(var(--appbar-h) + var(--toolbar-h));
   z-index: 5;
   margin: -0.5rem -1rem;
   padding: 0.5rem 1rem;
