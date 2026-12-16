@@ -60,6 +60,10 @@ await cp(path.join(here, "placeholders/master-README.txt"), path.join(out, "mast
 await cp(path.join(here, "placeholders/images-README.txt"), path.join(out, "images/README.txt"));
 await cp(path.join(here, "placeholders/torisetsu-README.txt"), path.join(out, "torisetsu/README.txt"));
 await cp(path.join(here, "placeholders/shorts-README.txt"), path.join(out, "shorts/README.txt"));
+// 管理者ページ（ログ集計ツールと同じ画面。サーバーの admin/ に置くと、IISのログを自動で読む）
+await mkdir(path.join(out, "admin"), { recursive: true });
+await cp(path.join(here, "log-summary.html"), path.join(out, "admin/index.html"));
+await cp(path.join(here, "admin/web.config"), path.join(out, "admin/web.config"));
 
 console.log(`intranet-dist/ を作成しました（ビルド ${buildId}）`);
 
@@ -234,6 +238,14 @@ function sampleLog() {
       add(new Date(at.getTime() + i * 50), q.toString(), ip);
     });
   }
+  // 管理者ページへのログイン（架空）。1回だけパスワードを間違えた例も入れる
+  const admin = (d, h, m, user, ip, status, sub) => {
+    const utc = new Date(Date.UTC(2026, 8, 21 + d, h - 9, m)).toISOString();
+    rows.push([utc, `${utc.slice(0, 10)} ${utc.slice(11, 19)} 10.1.0.5 GET /acliss/admin/ - 443 ${user} ${ip} ${ua} - ${status} ${sub} 0 15`]);
+  };
+  for (const d of [2, 9, 16, 23, 29]) admin(d, 17, 40, "acliss-admin1", "10.1.5.21", 200, 0);
+  admin(12, 12, 5, "acliss-admin2", "10.1.5.34", 401, 1);
+  admin(12, 12, 6, "acliss-admin2", "10.1.5.34", 200, 0);
   rows.sort((a, b) => a[0].localeCompare(b[0]));
   const head = "#Software: Microsoft Internet Information Services 10.0\n#Version: 1.0\n#Fields: date time s-ip cs-method cs-uri-stem cs-uri-query s-port cs-username c-ip cs(User-Agent) cs(Referer) sc-status sc-substatus sc-win32-status time-taken\n";
   return head + rows.map((r) => r[1]).join("\n") + "\n";

@@ -40,8 +40,12 @@ acliss/                  ← フォルダ名・置き場所は自由
 │   └── …
 ├── torisetsu/           ← ケンサのトリセツのPDF（院内で管理）
 │   └── …
-└── shorts/              ← ACLiSS-Shorts のショート動画のMP4（院内で管理）
-    └── …
+├── shorts/              ← ACLiSS-Shorts のショート動画のMP4（院内で管理）
+│   └── …
+└── admin/               ← 管理者ページ（下の「管理者ページ」。ID・パスワードで保護）
+    ├── index.html
+    ├── web.config
+    └── logs/            ← IISのログフォルダにつないだ仮想ディレクトリ（admin-setup.ps1 が作る）
 ```
 
 ## Webサーバーの条件
@@ -175,6 +179,23 @@ IISのログファイル（例: `C:\inetpub\logs\LogFiles\W3SVC1\u_ex261020.log`
 日別・容器別・開いた方法・見つからなかった容器コード・カメラが使えなかった理由・ご意見箱の内容を表にし、記録をCSV（Excel用）で保存できます。
 `master/containers.csv` も一緒に選ぶと容器名も出ます。IISのログの時刻は世界標準時なので、日本時間に直して表示します。
 このファイルは院内サーバーには置かず、ログを扱える人だけが使ってください。
+
+### 管理者ページ（サーバー上で自動集計）
+
+`admin/` に置いた同じ集計画面を `https://院内サーバー/acliss-intranet/admin/` で開くと、ファイルを運ばずに
+サーバーのログを直接読み、期間（7日・30日・90日・すべて）を切り替えて集計します。容器名は `master/containers.csv` から付けます。
+管理者ページを開いた記録（ユーザー名・端末・ID/パスワードの誤り）も「管理者ページへのログイン」に出ます。
+
+設定（サーバーで管理者の PowerShell から。スクリプトは `intranet/server/`、zipでは `サーバー設定/`）:
+
+1. `admin/` フォルダをサーバーに置く
+2. `powershell -ExecutionPolicy Bypass -File .\admin-setup.ps1` を1回実行する
+   - IISに「基本認証」「URL承認」を入れ、`admin/logs/` をIISのログフォルダにつなぎ、
+     `admin/` を https 必須・ID/パスワード必須にする（グループ `ACLiSS-Admins` の人だけ開ける）
+3. 見る人ごとに `powershell -ExecutionPolicy Bypass -File .\admin-add-user.ps1` でアカウントを作る
+   （サーバーの中だけのアカウント。パスワードの変更も同じスクリプトで行う）
+
+https を設定していないサイトでは、管理者ページは開けません（パスワードを暗号化せずに送らないため）。
 
 ## アプリ本体の更新
 

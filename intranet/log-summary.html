@@ -429,6 +429,36 @@
         color: var(--ink-3);
         font-size: 12.5px;
       }
+
+      /* 管理者ページ（サーバーの /admin/ で開いた時）：期間の切り替え */
+      .adminbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 12px;
+      }
+      .adminbar[hidden] {
+        display: none;
+      }
+      .adminbar .periods {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .adminbar button {
+        padding: 6px 14px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--ink);
+      }
+      .adminbar button.on {
+        border-color: #203863;
+        background: #203863;
+        color: #fff;
+      }
+      .adminbar .note {
+        flex: 1 1 260px;
+      }
     </style>
   </head>
   <body>
@@ -444,6 +474,15 @@
         </small>
         <span class="pill" id="source">まだ読み込んでいません</span>
       </label>
+      <div class="card adminbar" id="adminbar" hidden>
+        <strong>期間</strong>
+        <div class="periods">
+          <button type="button" data-days="7">7日</button><button type="button" data-days="30" class="on">30日</button
+          ><button type="button" data-days="90">90日</button><button type="button" data-days="0">すべて</button>
+        </div>
+        <button type="button" data-reload>最新にする</button>
+        <span class="note">サーバーの記録を直接読んでいます。直前の操作は1〜2分遅れて出ます。</span>
+      </div>
       <div id="result">
         <div class="card"><p class="empty">ログファイルを選ぶと、ここに利用状況が出ます。</p></div>
       </div>
@@ -474,8 +513,10 @@
 
         // IISのW3C形式のログ。「#Fields:」の行が列名で、データの行は空白区切り。
         // 日時はIISの標準では世界標準時（UTC）なので、日本時間に直して扱う。
+        // 管理者ページ（…/admin/）を開いた記録は、ログイン記録として別に集める
         function parseLog(text) {
           const events = [];
+          const logins = [];
           let fields = [];
           for (const line of text.split(/\r?\n/)) {
             if (line.startsWith("#Fields:")) {
@@ -485,7 +526,17 @@
             if (!line || line.startsWith("#")) continue;
             const cols = line.split(" ");
             const row = Object.fromEntries(fields.map((f, i) => [f, cols[i]]));
-            if (!row["cs-uri-stem"] || !/\/log\.gif$/i.test(row["cs-uri-stem"])) continue;
+            const stem = row["cs-uri-stem"] || "";
+            if (/\/admin\/(index\.html)?$/i.test(stem)) {
+              const user = row["cs-username"] && row["cs-username"] !== "-" ? row["cs-username"].replace(/\+/g, " ") : "";
+              const at = new Date(`${row.date}T${row.time}Z`);
+              const ip = row["c-ip"] || "";
+              // 200・304 で名前がある＝ログインして開いた。401.1＝IDかパスワードの誤り
+              if (/^(200|304)$/.test(row["sc-status"]) && user) logins.push({ at, user, ip, ok: true });
+              else if (row["sc-status"] === "401" && row["sc-substatus"] === "1") logins.push({ at, user, ip, ok: false });
+              continue;
+            }
+            if (!/\/log\.gif$/i.test(stem)) continue;
             const q = new URLSearchParams(row["cs-uri-query"] === "-" ? "" : row["cs-uri-query"]);
             events.push({
               at: new Date(`${row.date}T${row.time}Z`),
@@ -505,7 +556,7 @@
               agent: (row["cs(User-Agent)"] || "").replace(/\+/g, " "),
             });
           }
-          return events;
+          return { events, logins };
         }
 
         // CSVの1行を値の並びにする（"" で囲んだ値の中のカンマにも対応）
@@ -623,16 +674,47 @@
             .sort((a, b) => b.at - a.at);
         }
 
-        let current = { events: [], names: null };
+        // ログイン記録の表。同じ人・同じ端末で30分以内に開き直した分は1回にまとめる。新しい順に100件まで
+        function loginSection(logins) {
+          if (logins.length === 0 && !adminMode) return "";
+          const rows = [];
+          const last = {};
+          for (const l of [...logins].sort((a, b) => a.at - b.at)) {
+            const key = `${l.user} ${l.ip}`;
+            if (l.ok && last[key] && l.at - last[key] < 30 * 60e3) {
+              last[key] = l.at;
+              continue;
+            }
+            if (l.ok) last[key] = l.at;
+            rows.push(l);
+          }
+          const fails = logins.filter((l) => !l.ok).length;
+          return `<section class="card"><h2>管理者ページへのログイン</h2><p class="sub">新しい順。同じ人・同じ端末で30分以内に開き直した分は1回にまとめています${
+            fails ? `。<b>失敗 ${fails}回</b>（IDかパスワードの誤り。心当たりがなければ、端末のIPアドレスを確認してください）` : ""
+          }</p>${table(
+            [{ t: "日時（日本時間）" }, { t: "ユーザー" }, { t: "端末のIPアドレス" }, { t: "結果" }],
+            rows
+              .reverse()
+              .slice(0, 100)
+              .map((l) => [stamp(l.at), l.user || "（不明）", l.ip, l.ok ? "ログイン" : "失敗"]),
+          )}</section>`;
+        }
 
-        function render(events, names, sourceLabel) {
+        let current = { events: [], names: null };
+        let adminMode = false;
+
+        function render(events, names, sourceLabel, logins = []) {
           current = { events, names };
           const source = document.getElementById("source");
           source.textContent = sourceLabel;
           source.classList.toggle("sample", Boolean(sample) && sourceLabel.startsWith("サンプル"));
           const result = document.getElementById("result");
           if (events.length === 0) {
-            result.innerHTML = `<div class="card"><p class="empty">ACLiSSの記録（log.gif の行）が見つかりませんでした。ACLiSSを置いたサイトのログファイルか確認してください。</p></div>`;
+            result.innerHTML = `<div class="card"><p class="empty">${
+              adminMode
+                ? "この期間のACLiSSの利用記録はまだありません。"
+                : "ACLiSSの記録（log.gif の行）が見つかりませんでした。ACLiSSを置いたサイトのログファイルか確認してください。"
+            }</p></div>${loginSection(logins)}`;
             return;
           }
           events.sort((a, b) => a.at - b.at);
@@ -715,6 +797,7 @@
               [{ t: "日時（日本時間）" }, { t: "種類" }, { t: "容器コード" }, { t: "部署" }, { t: "内容", w: 1 }],
               opinions.map((o) => [stamp(o.at), o.kind, o.code, o.dept, o.text]),
             )}</section>
+            ${loginSection(logins)}
             <details class="card"><summary>すべての容器（表）</summary>${table(
               [{ t: "容器コード" }, { t: "容器名" }, { t: "合計", n: 1 }, ...VIA_ORDER.map((k) => ({ t: VIA[k], n: 1 }))],
               allRows,
@@ -744,17 +827,20 @@
 
         async function load(fileList) {
           let events = [];
+          let logins = [];
           let names = null;
           let logs = 0;
           for (const file of fileList) {
             const text = decode(await file.arrayBuffer());
             if (/\.csv$/i.test(file.name)) names = parseNames(text) || names;
             else {
-              events = events.concat(parseLog(text));
+              const parsed = parseLog(text);
+              events = events.concat(parsed.events);
+              logins = logins.concat(parsed.logins);
               logs++;
             }
           }
-          render(events, names, `ログ ${logs}ファイル${names ? "・容器名あり" : ""}`);
+          render(events, names, `ログ ${logs}ファイル${names ? "・容器名あり" : ""}`, logins);
         }
 
         // 棒にカーソル（またはタップ・フォーカス）を合わせた時の吹き出し
@@ -795,7 +881,99 @@
           load(e.dataTransfer.files);
         });
 
-        if (sample) render(parseLog(sample.log), parseNames(sample.names), "サンプルデータ（架空）");
+        // ---- 管理者ページ
+        // サーバーの …/admin/ に置いて開くと、隣の logs/（IISのログフォルダ。ID・パスワードで保護）の一覧を読み、
+        // 選んだ期間のログを自動で集計する。容器名は ../master/containers.csv から付ける
+        const adminbar = document.getElementById("adminbar");
+        let adminDays = 30;
+
+        async function listLogs() {
+          const res = await fetch("logs/", { cache: "no-store" });
+          if (!res.ok) return null;
+          const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+          const base = new URL("logs/", location.href);
+          return [...doc.querySelectorAll("a[href]")]
+            .map((a) => new URL(a.getAttribute("href"), base))
+            .filter((u) => /\.log$/i.test(u.pathname))
+            .map((u) => {
+              // u_ex261215.log → 2026-12-15（ファイル名の日付は世界標準時）
+              const m = decodeURIComponent(u.pathname).match(/(\d{2})(\d{2})(\d{2})(\d{2})?\.log$/i);
+              return { url: u.href, day: m ? `20${m[1]}-${m[2]}-${m[3]}` : "" };
+            });
+        }
+
+        async function autoLoad() {
+          const source = document.getElementById("source");
+          source.textContent = "ログの一覧を読んでいます...";
+          let files;
+          try {
+            files = (await listLogs()) || [];
+          } catch {
+            files = [];
+          }
+          const from = adminDays ? new Date(Date.now() - (adminDays + 1) * 864e5).toISOString().slice(0, 10) : "";
+          const pick = files.filter((f) => !from || !f.day || f.day >= from);
+          let events = [];
+          let logins = [];
+          let failed = 0;
+          let done = 0;
+          const queue = [...pick];
+          async function worker() {
+            while (queue.length) {
+              const f = queue.shift();
+              try {
+                const res = await fetch(f.url, { cache: "no-store" });
+                if (!res.ok) throw new Error(res.status);
+                const parsed = parseLog(decode(await res.arrayBuffer()));
+                events = events.concat(parsed.events);
+                logins = logins.concat(parsed.logins);
+              } catch {
+                failed++;
+              }
+              source.textContent = `ログを読み込み中 ${++done}/${pick.length}`;
+            }
+          }
+          await Promise.all([1, 2, 3, 4].map(worker));
+          let names = null;
+          try {
+            const res = await fetch("../master/containers.csv", { cache: "no-store" });
+            if (res.ok) names = parseNames(decode(await res.arrayBuffer()));
+          } catch {}
+          // ファイルは1日単位なので、期間の外の分を落とす
+          if (adminDays) {
+            const since = Date.now() - adminDays * 864e5;
+            events = events.filter((e) => e.at >= since);
+            logins = logins.filter((l) => l.at >= since);
+          }
+          const period = adminDays ? `直近${adminDays}日` : "すべての期間";
+          render(events, names, `${period}・ログ ${pick.length - failed}ファイル${failed ? `（${failed}ファイルは読めませんでした）` : ""}`, logins);
+        }
+
+        adminbar.addEventListener("click", (e) => {
+          const button = e.target.closest("button");
+          if (!button) return;
+          if (button.dataset.days != null) {
+            adminDays = Number(button.dataset.days);
+            adminbar.querySelectorAll("[data-days]").forEach((b) => b.classList.toggle("on", b === button));
+          }
+          autoLoad();
+        });
+
+        if (sample) render(parseLog(sample.log).events, parseNames(sample.names), "サンプルデータ（架空）", parseLog(sample.log).logins);
+        else if (/^https?:$/.test(location.protocol)) {
+          listLogs()
+            .then((files) => {
+              if (!files) return; // logs/ がない所（ただのWebサーバー）では、今までどおりファイルを選ぶ画面のまま
+              adminMode = true;
+              document.title = "ACLiSS 管理者ページ";
+              document.querySelector(".band-inner span").textContent = "管理者ページ";
+              drop.style.display = "none";
+              adminbar.hidden = false;
+              adminbar.append(document.getElementById("source"));
+              autoLoad();
+            })
+            .catch(() => {});
+        }
       })();
     </script>
   </body>

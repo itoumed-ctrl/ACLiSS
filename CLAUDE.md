@@ -11,7 +11,10 @@
    - `app.js`・`app.css` を変えた時は `index.html` も入れる（読み込みURLの `?v=` が新しくなり、古い表示が残りにくい）。
    - `master/`・`torisetsu/`・`shorts/`・`web.config` はサーバーにあるものを使っているので、入れない
      （上書きすると院内のデータが消える）。マスタCSVなどを作り直す時だけ、そのファイルを入れる。
-   - `intranet/log-summary.html` を変えた時は、zip の直下に `ログ集計ツール.html` として入れる。
+   - `intranet/log-summary.html` を変えた時は、zip の直下に `ログ集計ツール.html` として入れ、
+     同じ画面の管理者ページ `acliss-intranet/admin/index.html` も入れる。`admin/web.config` は変えた時だけ入れる
+     （アプリ直下の `web.config` とは別物）。
+   - サーバーの設定スクリプト（`intranet/server/*.ps1`）を変えた時は、zip の直下の `サーバー設定/` に入れる。
    - 送る時に「どのファイルが入っているか」と「上書き後に Ctrl + F5」を添える。
    - zip は日本語のファイル名に UTF-8 フラグを立てて作る（Python の zipfile で `flag_bits |= 0x800`）。
      ロケールが POSIX の環境で `zip` コマンドを使うとフラグが付かず、Windows で展開すると名前が化ける。
