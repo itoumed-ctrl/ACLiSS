@@ -430,6 +430,118 @@
         font-size: 12.5px;
       }
 
+      /* 画面の切り替え（利用状況・ご意見箱・ログイン記録） */
+      .tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 2px solid var(--line);
+        overflow-x: auto;
+      }
+      .tabs button {
+        flex: none;
+        margin-bottom: -2px;
+        padding: 10px 16px;
+        border-bottom: 3px solid transparent;
+        border-radius: 8px 8px 0 0;
+        background: none;
+        color: var(--ink-2);
+      }
+      .tabs button[aria-selected="true"] {
+        border-bottom-color: var(--gold);
+        color: var(--ink);
+      }
+      .tabs .count {
+        margin-left: 6px;
+        padding: 1px 7px;
+        border-radius: 999px;
+        background: var(--tint);
+        font-size: 12px;
+        color: var(--ink-2);
+      }
+      .tabs .count.new {
+        background: #c62828;
+        color: #fff;
+      }
+      .tile.link {
+        cursor: pointer;
+      }
+      .tile.link:hover {
+        border-color: var(--bar);
+      }
+      .tile.link:focus-visible {
+        outline: 3px solid var(--gold);
+        outline-offset: 2px;
+      }
+      .panel {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      /* ご意見箱 */
+      .kinds {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .kinds button {
+        padding: 6px 12px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .kinds button.on {
+        border-color: #203863;
+        background: #203863;
+        color: #fff;
+      }
+      .opinions {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .opinion {
+        padding: 14px 16px;
+        border: 1px solid var(--line);
+        border-left: 4px solid var(--line);
+        border-radius: 10px;
+        background: var(--surface);
+      }
+      .opinion[data-kind="error"] { border-left-color: #c62828; }
+      .opinion[data-kind="trouble"] { border-left-color: #e08a00; }
+      .opinion[data-kind="idea"] { border-left-color: #2f7d4f; }
+      .opinion .meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 12px;
+        font-size: 12.5px;
+        color: var(--ink-3);
+      }
+      .opinion .kind {
+        font-weight: 800;
+        color: var(--ink);
+      }
+      .opinion .fresh {
+        padding: 0 7px;
+        border-radius: 999px;
+        background: #c62828;
+        color: #fff;
+        font-weight: 700;
+      }
+      .opinion p {
+        margin: 8px 0 0;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .opinion .missing {
+        color: var(--warn);
+      }
+
       /* 管理者ページ（サーバーの /admin/ で開いた時）：期間の切り替え */
       .adminbar {
         display: flex;
@@ -665,9 +777,12 @@
                 at: items.reduce((t, x) => (x.at < t ? x.at : t), items[0].at),
                 ip: first.ip,
                 agent: first.agent,
-                kind: KINDS[first.kind] || first.kind,
+                key: first.kind,
+                kind: KINDS[first.kind] || first.kind || "その他",
                 code: first.code,
                 dept: first.dept,
+                complete,
+                body: [...new Map(items.map((x) => [x.part, x.msg])).values()].join(""),
                 text: [...new Map(items.map((x) => [x.part, x.msg])).values()].join("") + (complete ? "" : "（一部が届いていません）"),
               };
             })
@@ -702,9 +817,53 @@
 
         let current = { events: [], names: null };
         let adminMode = false;
+        let tab = "usage"; // 今開いている画面（期間を変えても同じ画面のまま）
+        let kindFilter = ""; // ご意見箱の種類のしぼり込み（空 = すべて）
+
+        // ご意見箱の「新着」：このPCで最後にご意見箱を開いた時より後に届いたもの。印はこのPCのブラウザにだけ残る
+        const SEEN_KEY = "acliss-feedback-seen";
+        function seenAt() {
+          try {
+            return Number(localStorage.getItem(SEEN_KEY)) || (sample && sample.seen) || 0;
+          } catch {
+            return 0;
+          }
+        }
+        function markSeen(at) {
+          try {
+            if (at > seenAt()) localStorage.setItem(SEEN_KEY, String(at));
+          } catch {}
+        }
+
+        function opinionPanel(opinions, name, seen) {
+          const kinds = Object.keys(KINDS).filter((k) => opinions.some((o) => o.key === k));
+          const extra = opinions.some((o) => !KINDS[o.key]) && !kinds.includes("other");
+          const shown = kindFilter ? opinions.filter((o) => (KINDS[o.key] ? o.key : "other") === kindFilter) : opinions;
+          const chip = (k, label, n) =>
+            `<button type="button" data-kind="${k}" class="${kindFilter === k ? "on" : ""}">${esc(label)} ${n}</button>`;
+          const items = shown
+            .map((o) => {
+              const fresh = seen && o.at > seen;
+              const where = [o.code && `${o.code}${name(o.code) ? " " + name(o.code) : ""}`, o.dept].filter(Boolean).map(esc).join("・");
+              return `<li class="opinion" data-kind="${esc(KINDS[o.key] ? o.key : "other")}"><div class="meta">${
+                fresh ? `<span class="fresh">新着</span>` : ""
+              }<span class="kind">${esc(o.kind)}</span><span>${esc(stamp(o.at))}</span>${where ? `<span>${where}</span>` : ""}</div><p>${esc(o.body)}${
+                o.complete ? "" : `<span class="missing">（一部が届いていません）</span>`
+              }</p></li>`;
+            })
+            .join("");
+          return `<section class="card"><h2>ご意見箱</h2><p class="sub">新しい順。左の色は種類（赤：内容の誤り・橙：使いにくい・不具合・緑：ほしい機能）。患者さんの情報が書かれていたら、ログの扱いに沿って対応してください</p>${
+            opinions.length === 0
+              ? `<p class="empty">この期間のご意見はありません</p>`
+              : `<div class="kinds">${chip("", "すべて", opinions.length)}${[...kinds, ...(extra ? ["other"] : [])]
+                  .map((k) => chip(k, KINDS[k], opinions.filter((o) => (KINDS[o.key] ? o.key : "other") === k).length))
+                  .join("")}</div><ul class="opinions" style="margin-top:14px">${items}</ul>`
+          }</section>
+          <div class="actions"><button type="button" id="csv-opinions"${sample || opinions.length === 0 ? " disabled" : ""}>ご意見をCSVで保存（Excel用）</button></div>`;
+        }
 
         function render(events, names, sourceLabel, logins = []) {
-          current = { events, names };
+          current = { events, names, opinions: [], seen: 0 };
           const source = document.getElementById("source");
           source.textContent = sourceLabel;
           source.classList.toggle("sample", Boolean(sample) && sourceLabel.startsWith("サンプル"));
@@ -771,7 +930,21 @@
             return [code, name(code), n, ...VIA_ORDER.map((k) => v[k] || 0)];
           });
 
+          const seen = seenAt();
+          const fresh = opinions.filter((o) => seen && o.at > seen).length;
+          const loginHtml = loginSection(logins);
+          if (tab === "login" && !loginHtml) tab = "usage";
+          const tabButton = (id, label, badge) =>
+            `<button type="button" role="tab" data-tab="${id}" aria-selected="${tab === id}">${label}${badge || ""}</button>`;
           result.innerHTML = `
+            <div class="tabs" role="tablist">${tabButton("usage", "利用状況")}${tabButton(
+              "opinions",
+              "ご意見箱",
+              `<span class="count${fresh ? " new" : ""}">${fresh ? `新着 ${fresh}` : opinions.length}</span>`,
+            )}${loginHtml ? tabButton("login", "ログイン記録") : ""}</div>
+            <div class="panel" data-panel="opinions"${tab === "opinions" ? "" : " hidden"}>${opinionPanel(opinions, name, seen)}</div>
+            <div class="panel" data-panel="login"${tab === "login" ? "" : " hidden"}>${loginHtml}</div>
+            <div class="panel" data-panel="usage"${tab === "usage" ? "" : " hidden"}>
             <div class="tiles">
               <div class="tile"><p>期間（日本時間）</p><strong class="period">${esc(longDay(first))}<br>〜 ${esc(longDay(last))}</strong></div>
               <div class="tile"><p>容器を開いた</p><strong>${views.length}<small>回</small></strong></div>
@@ -779,7 +952,7 @@
               <div class="tile"><p>アプリを開いた</p><strong>${opens.length}<small>回</small></strong></div>
               <div class="tile${missing.length ? " alert" : ""}"><p>見つからない容器コード</p><strong>${missing.length}<small>回</small></strong></div>
               <div class="tile${cams.length ? " alert" : ""}"><p>カメラが使えなかった</p><strong>${cams.length}<small>回</small></strong></div>
-              <div class="tile"><p>ご意見箱</p><strong>${opinions.length}<small>件</small></strong></div>
+              <div class="tile link" data-tab="opinions" role="button" tabindex="0" title="ご意見箱を開く"><p>ご意見箱 ›</p><strong>${opinions.length}<small>件</small></strong></div>
             </div>
             <div class="charts">
               <section class="card wide"><h2>日別：容器を開いた回数</h2><p class="sub">棒にカーソルを合わせると、その日のアプリを開いた回数も出ます</p>${vchart(daily, Math.max(1, Math.ceil(dayCount / 6)))}</section>
@@ -793,18 +966,29 @@
               <section class="card"><h2>よく見られたショート動画</h2><p class="sub">ACLiSS-Shorts で再生された回数（1回開くごとに1本1回まで）</p>${table([{ t: "ファイル名" }, { t: "回数", n: 1 }], shortRows)}</section>
               <section class="card"><h2>カメラが使えなかった理由</h2><p class="sub">端末ごとに、アプリを開いて最初の1回だけ記録</p>${table([{ t: "理由" }, { t: "回数", n: 1 }], camRows)}</section>
             </div>
-            <section class="card"><h2>ご意見箱</h2><p class="sub">新しい順。患者さんの情報が書かれていたら、ログの扱いに沿って対応してください</p>${table(
-              [{ t: "日時（日本時間）" }, { t: "種類" }, { t: "容器コード" }, { t: "部署" }, { t: "内容", w: 1 }],
-              opinions.map((o) => [stamp(o.at), o.kind, o.code, o.dept, o.text]),
-            )}</section>
-            ${loginSection(logins)}
             <details class="card"><summary>すべての容器（表）</summary>${table(
               [{ t: "容器コード" }, { t: "容器名" }, { t: "合計", n: 1 }, ...VIA_ORDER.map((k) => ({ t: VIA[k], n: 1 }))],
               allRows,
             )}</details>
             <div class="actions"><button type="button" id="csv"${sample ? " disabled" : ""}>記録をCSVで保存（Excel用）</button>${
               sample ? `<span class="note">プレビューでは保存できません。院内のPCで開いたこのファイルでは保存できます。</span>` : ""
-            }</div>`;
+            }</div>
+            </div>`;
+          if (tab === "opinions") markSeen(opinions[0]?.at || 0);
+          current.opinions = opinions;
+          current.seen = seen;
+        }
+
+        function saveOpinions() {
+          const { opinions, names } = current;
+          const name = (code) => (names && names[code]) || "";
+          const head = ["日時（日本時間）", "種類", "容器コード", "容器名", "部署", "ご意見", "端末のIPアドレス"];
+          const lines = opinions.map((o) => [stamp(o.at), o.kind, o.code, name(o.code), o.dept, o.text, o.ip].map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","));
+          const blob = new Blob(["\uFEFF" + [head.join(","), ...lines].join("\r\n")], { type: "text/csv" });
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = `acliss-feedback-${dayKey(opinions.at(-1).at).replace(/-/g, "")}-${dayKey(opinions[0].at).replace(/-/g, "")}.csv`;
+          a.click();
         }
 
         function saveCsv() {
@@ -864,9 +1048,30 @@
           if (e.target.closest && e.target.closest("[data-tip]") && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest("[data-tip]"))) tip.hidden = true;
         });
         window.addEventListener("scroll", () => (tip.hidden = true), { passive: true });
+        document.addEventListener("keydown", (e) => {
+          if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches(".tile[data-tab]")) {
+            e.preventDefault();
+            e.target.click();
+          }
+        });
 
         document.addEventListener("click", (e) => {
           if (e.target.id === "csv") saveCsv();
+          if (e.target.id === "csv-opinions") saveOpinions();
+          const tabButton = e.target.closest("[data-tab]");
+          if (tabButton) {
+            tab = tabButton.dataset.tab;
+            document.querySelectorAll(".tabs [data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+            if (!tabButton.closest(".tabs")) document.querySelector(".tabs").scrollIntoView({ block: "start" });
+            document.querySelectorAll("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== tab));
+            if (tab === "opinions") markSeen(current.opinions[0]?.at || 0);
+          }
+          const kindButton = e.target.closest(".kinds [data-kind]");
+          if (kindButton) {
+            kindFilter = kindButton.dataset.kind;
+            const name = (code) => (current.names && current.names[code]) || "";
+            document.querySelector('[data-panel="opinions"]').innerHTML = opinionPanel(current.opinions, name, current.seen);
+          }
         });
         const drop = document.getElementById("drop");
         document.getElementById("files").addEventListener("change", (e) => load(e.target.files));

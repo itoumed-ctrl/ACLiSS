@@ -169,7 +169,8 @@ function drawSamplePhoto(code, { kind, cap }) {
 // ログ集計ダッシュボードの確認用プレビュー。架空の1か月分のログを埋め込む（毎回同じ内容になるよう乱数は固定）
 async function buildLogPreview() {
   const names = await readFile(path.join(here, "preview/containers.csv"), "utf8");
-  const sample = JSON.stringify({ log: sampleLog(), names }).replace(/</g, "\\u003c");
+  // seen: プレビューで「新着」の見え方を示すため、後半2件のご意見だけ新着にする
+  const sample = JSON.stringify({ log: sampleLog(), names, seen: Date.UTC(2026, 8, 21 + 10) }).replace(/</g, "\\u003c");
   const page = (await readFile(path.join(here, "log-summary.html"), "utf8")).replace(
     "    <script>\n",
     () => `    <script>window.__ACLISS_LOG_SAMPLE__ = ${sample};</script>\n    <script>\n`,
