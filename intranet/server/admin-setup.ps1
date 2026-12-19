@@ -13,7 +13,7 @@
 
 param(
   [string]$Site = 'Default Web Site',
-  [string]$AppPath = 'acliss-intranet'
+  [string]$AppPath = 'acliss'
 )
 $ErrorActionPreference = 'Stop'
 $group = 'ACLiSS-Admins'
@@ -25,7 +25,7 @@ Import-Module WebAdministration
 
 $siteObj = Get-Website -Name $Site
 if (-not $siteObj) { throw "IISにサイト「$Site」が見つかりません。" }
-# admin フォルダの場所（ディスク上）。acliss-intranet がIISのアプリケーション・仮想ディレクトリなら、その置き場所から探す
+# admin フォルダの場所（ディスク上）。アプリのフォルダ（$AppPath）がIISのアプリケーション・仮想ディレクトリなら、その置き場所から探す
 $appVdir = Get-WebVirtualDirectory -Site $Site -Name $AppPath -ErrorAction SilentlyContinue
 $appApp = Get-WebApplication -Site $Site -Name $AppPath -ErrorAction SilentlyContinue
 if ($appApp) { $appDir = [Environment]::ExpandEnvironmentVariables($appApp.PhysicalPath) }
@@ -33,7 +33,7 @@ elseif ($appVdir) { $appDir = [Environment]::ExpandEnvironmentVariables($appVdir
 else { $appDir = Join-Path ([Environment]::ExpandEnvironmentVariables($siteObj.physicalPath)) $AppPath }
 $adminDir = Join-Path $appDir 'admin'
 if (-not (Test-Path (Join-Path $adminDir 'index.html'))) {
-  throw "$adminDir に index.html が見つかりません。入れ替え用zipの acliss-intranet フォルダ（中に admin フォルダがある）を、サイトのフォルダに上書きしてから、もう一度実行してください。"
+  throw "$adminDir に index.html が見つかりません。入れ替え用zipの中の admin フォルダを、アプリのフォルダに上書きしてから（アプリのフォルダ名が違う時は -AppPath フォルダ名 を付けて）、もう一度実行してください。"
 }
 Write-Host "  管理者ページのフォルダ: $adminDir"
 $logDir = Join-Path ([Environment]::ExpandEnvironmentVariables($siteObj.logFile.directory)) ('W3SVC' + $siteObj.id)

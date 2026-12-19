@@ -6,13 +6,13 @@
 
 1. **入れ替え用zip**: `npm run build:intranet -- --preview` のあと、**変わったファイルだけ**を入れた
    `acliss-update.zip` を作って送る（ユーザーの指示。全部入りのzipは送らない）。
-   - サーバーでは `C:\inetpub\wwwroot\acliss-intranet\` にアプリが置いてある。zip の中は `acliss-intranet/` フォルダ1つにし、
+   - サーバーでは `C:\inetpub\wwwroot\acliss\` にアプリが置いてある（開くURLは `https://院内サーバー/acliss/`）。zip の中は `acliss/` フォルダ1つにし、
      その下に `intranet-dist/` と同じ並びで、変わったファイルだけを入れる。ユーザーはフォルダごと `wwwroot` にドラッグして上書きする。
    - `app.js`・`app.css` を変えた時は `index.html` も入れる（読み込みURLの `?v=` が新しくなり、古い表示が残りにくい）。
    - `master/`・`torisetsu/`・`shorts/`・`web.config` はサーバーにあるものを使っているので、入れない
      （上書きすると院内のデータが消える）。マスタCSVなどを作り直す時だけ、そのファイルを入れる。
    - `intranet/log-summary.html` を変えた時は、zip の直下に `ログ集計ツール.html` として入れ、
-     同じ画面の管理者ページ `acliss-intranet/admin/index.html` も入れる。`admin/web.config` は変えた時だけ入れる
+     同じ画面の管理者ページ `acliss/admin/index.html` も入れる。`admin/web.config` は変えた時だけ入れる
      （アプリ直下の `web.config` とは別物）。
    - サーバーの設定スクリプト（`intranet/server/*.ps1`）を変えた時は、zip の直下の `サーバー設定/` に入れる。
    - 送る時に「どのファイルが入っているか」と「上書き後に Ctrl + F5」を添える。
