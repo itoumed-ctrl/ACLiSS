@@ -1001,9 +1001,14 @@
             <div class="tiles">
               <div class="tile"><p>容器を開いた</p><strong>${views.length}<small>回</small></strong><span class="hint">1日あたり ${perDay}回</span></div>
               <div class="tile"><p>アプリを開いた</p><strong>${opens.length}<small>回</small></strong></div>
-              <div class="tile${missing.length ? " alert" : ""}"><p>見つからない容器コード</p><strong>${missing.length}<small>回</small></strong></div>
-              <div class="tile${cams.length ? " alert" : ""}"><p>カメラが使えなかった</p><strong>${cams.length}<small>回</small></strong></div>
             </div>
+            <section class="card"><h2>最近開かれた容器</h2><p class="sub">新しい順に50件まで</p>${table(
+              [{ t: "容器コード" }, { t: "容器名" }, { t: "端末のIPアドレス" }, { t: "日時（日本時間）" }],
+              views
+                .slice(-50)
+                .reverse()
+                .map((e) => [e.code, name(e.code), e.ip, stamp(e.at)]),
+            )}</section>
             <section class="card"><h2>日別：容器を開いた回数</h2><p class="sub">棒にカーソルを合わせると、その日のアプリを開いた回数も出ます</p>${vchart(daily, Math.max(1, Math.ceil(dayCount / 6)))}</section>
             <section class="card"><h2>よく開かれた容器（上位10）</h2><p class="sub">${names ? "容器名は containers.csv から" : "containers.csv も選ぶと容器名が出ます"}</p>${hbars(topItems)}</section>
             ${
