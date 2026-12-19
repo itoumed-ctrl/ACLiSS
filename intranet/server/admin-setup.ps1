@@ -25,9 +25,17 @@ Import-Module WebAdministration
 
 $siteObj = Get-Website -Name $Site
 if (-not $siteObj) { throw "IISにサイト「$Site」が見つかりません。" }
-$adminPath = "IIS:\Sites\$Site\$AppPath\admin"
-if (-not (Test-Path $adminPath)) { throw "$AppPath\admin フォルダが見つかりません。先に入れ替え用zipの admin フォルダをサーバーに置いてください。" }
-$adminDir = (Get-WebFilePath $adminPath).FullName
+# admin フォルダの場所（ディスク上）。acliss-intranet がIISのアプリケーション・仮想ディレクトリなら、その置き場所から探す
+$appVdir = Get-WebVirtualDirectory -Site $Site -Name $AppPath -ErrorAction SilentlyContinue
+$appApp = Get-WebApplication -Site $Site -Name $AppPath -ErrorAction SilentlyContinue
+if ($appApp) { $appDir = [Environment]::ExpandEnvironmentVariables($appApp.PhysicalPath) }
+elseif ($appVdir) { $appDir = [Environment]::ExpandEnvironmentVariables($appVdir.PhysicalPath) }
+else { $appDir = Join-Path ([Environment]::ExpandEnvironmentVariables($siteObj.physicalPath)) $AppPath }
+$adminDir = Join-Path $appDir 'admin'
+if (-not (Test-Path (Join-Path $adminDir 'index.html'))) {
+  throw "$adminDir に index.html が見つかりません。入れ替え用zipの acliss-intranet フォルダ（中に admin フォルダがある）を、サイトのフォルダに上書きしてから、もう一度実行してください。"
+}
+Write-Host "  管理者ページのフォルダ: $adminDir"
 $logDir = Join-Path ([Environment]::ExpandEnvironmentVariables($siteObj.logFile.directory)) ('W3SVC' + $siteObj.id)
 if (-not (Test-Path $logDir)) { throw "IISのログフォルダ $logDir が見つかりません。" }
 
@@ -37,9 +45,8 @@ if (-not (Get-LocalGroup -Name $group -ErrorAction SilentlyContinue)) {
 }
 
 Write-Host "3/5 logs/ を $logDir につないでいます..."
-$logsPath = "$adminPath\logs"
-if (Test-Path $logsPath) { Set-ItemProperty $logsPath -Name physicalPath -Value $logDir }
-else { New-Item $logsPath -ItemType VirtualDirectory -PhysicalPath $logDir | Out-Null }
+if ($appApp) { New-WebVirtualDirectory -Site $Site -Application $AppPath -Name 'admin/logs' -PhysicalPath $logDir -Force | Out-Null }
+else { New-WebVirtualDirectory -Site $Site -Name "$AppPath/admin/logs" -PhysicalPath $logDir -Force | Out-Null }
 
 Write-Host '4/5 ID・パスワードと https を必須にしています...'
 $ps = 'MACHINE/WEBROOT/APPHOST'
