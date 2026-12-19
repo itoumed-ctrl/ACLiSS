@@ -25,9 +25,43 @@
   </head>
   <body>
     <div class="opening" aria-hidden="true">
-      <img src="icons/icon-512.png?v=__BUILD_ID__" alt="" width="168" height="168" />
-      <p>臨床検査情報提供システム</p>
+      <video data-src="opening.mp4?v=__BUILD_ID__" muted playsinline preload="none" width="840" height="1080"></video>
     </div>
+    <script>
+      // オープニング動画（2.5秒）。再生し終えたら消す。タップでもすぐ消える。
+      // 2回目以降（同じタブ）・「動きを減らす」設定の端末では出さない。
+      // 1.5秒たっても再生が始まらない時（省電力モードで自動再生が止められた・読み込みが遅いなど）は待たせずに消す
+      (function () {
+        var opening = document.querySelector(".opening");
+        var video = opening.querySelector("video");
+        var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (document.documentElement.classList.contains("no-opening") || reduce) {
+          opening.remove();
+          return;
+        }
+        var closed = false;
+        function close() {
+          if (closed) return;
+          closed = true;
+          opening.classList.add("closing");
+          setTimeout(function () {
+            opening.remove();
+          }, 400);
+        }
+        opening.addEventListener("click", function () {
+          opening.remove();
+        });
+        video.addEventListener("ended", close);
+        video.addEventListener("error", close);
+        var wait = setTimeout(close, 1500);
+        video.addEventListener("playing", function () {
+          clearTimeout(wait);
+        });
+        video.src = video.getAttribute("data-src");
+        var playing = video.play();
+        if (playing && playing.catch) playing.catch(close);
+      })();
+    </script>
     <header class="appbar">
       <a href="#/" class="brand">ACLiSS</a>
       <span class="brand-sub">臨床検査情報提供システム</span>

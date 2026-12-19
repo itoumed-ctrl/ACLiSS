@@ -105,47 +105,32 @@ button {
 
 /* ---------------------------------------------------------------- オープニング */
 
-/* ロゴの白地とつながるよう白い画面に置き、ロゴ→名前の順に浮かべる。ロゴを先に消してから
-   白地を消すので、消える途中でロゴとアプリの画面が重ならない（全体で約2秒）。
-   JavaScriptが動かなくてもCSSだけで消える */
+/* 白い画面の真ん中に、オープニング動画（白地・縦長）を流す。動画の白地と画面の白がつながるので、
+   画面の形が違っても余白は見えない。再生し終えたら index.html のスクリプトが closing を付けて消す。
+   スクリプトが動かなかった時も、5秒で消える */
 .opening {
   position: fixed;
   inset: 0;
   z-index: 100;
   display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 0.5rem;
-  background: var(--white);
-  animation: opening-out 0.35s ease-in 1.6s forwards;
+  place-items: center;
+  background: #fff;
+  transition:
+    opacity 0.35s ease-in,
+    visibility 0.35s;
+  animation: opening-out 0.35s ease-in 5s forwards;
 }
-.opening img {
-  width: 10.5rem;
+.opening video {
+  width: min(80vw, 22rem);
   height: auto;
-  animation:
-    opening-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both,
-    opening-leave 0.25s ease-in 1.4s forwards;
+  max-height: 80vh;
+  max-height: 80dvh;
+  aspect-ratio: 840 / 1080;
+  object-fit: contain;
 }
-.opening p {
-  font-size: 0.875rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  color: var(--navy);
-  animation:
-    opening-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.3s both,
-    opening-leave 0.25s ease-in 1.4s forwards;
-}
-@keyframes opening-in {
-  from {
-    opacity: 0;
-    transform: translateY(0.5rem) scale(0.96);
-  }
-}
-@keyframes opening-leave {
-  to {
-    opacity: 0;
-    transform: scale(1.03);
-  }
+.opening.closing {
+  opacity: 0;
+  visibility: hidden;
 }
 @keyframes opening-out {
   to {

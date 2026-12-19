@@ -1504,12 +1504,10 @@
     window.scrollTo(0, 0);
   }
 
-  // オープニングは消え終わったら取り除く。タップすればすぐ閉じる
+  // オープニング（動画）の再生と片付けは index.html のスクリプトが行う。
+  // スクリプトが動かずCSSだけで消えた時のために、消え終わったら取り除く
   const opening = document.querySelector(".opening");
-  if (opening) {
-    opening.addEventListener("click", () => opening.remove());
-    opening.addEventListener("animationend", (e) => e.animationName === "opening-out" && opening.remove());
-  }
+  if (opening) opening.addEventListener("animationend", (e) => e.animationName === "opening-out" && opening.remove());
 
   window.addEventListener("hashchange", () => {
     movedInApp = true;

@@ -29,6 +29,8 @@ for (const file of ["index.html", "app.js", "app.css"]) {
   await writeFile(path.join(out, file), await readApp(file));
 }
 await writeFile(path.join(out, "manifest.webmanifest"), await readApp("manifest.webmanifest"));
+// 起動時のオープニング動画（白地・840×1080・音なし）
+await cp(path.join(here, "opening.mp4"), path.join(out, "opening.mp4"));
 // 画面で使う画像（メニューのアイコン、ブラウザのタブ・ホーム画面のアイコン）。院内サーバー版だけの絵で、Vercel版の public/icons とは別
 const appIcons = (await readdir(path.join(here, "icons"))).filter((f) => f.endsWith(".png"));
 for (const icon of appIcons) {
@@ -104,7 +106,7 @@ async function buildPreview() {
     const png = await readFile(path.join(here, "icons", icon));
     assets[`icons/${icon}`] = `data:image/png;base64,${png.toString("base64")}`;
   }
-  const openingLogo = `data:image/png;base64,${(await readFile(path.join(here, "icons", "icon-512.png"))).toString("base64")}`;
+  const openingVideo = `data:video/mp4;base64,${(await readFile(path.join(here, "opening.mp4"))).toString("base64")}`;
   const previewData = JSON.stringify({ files, images, assets, manuals, shorts, pdfjs }).replace(/</g, "\\u003c");
   const scripts = [
     `window.__ACLISS_PREVIEW__ = ${previewData};`,
@@ -116,7 +118,7 @@ async function buildPreview() {
   const html = (await readApp("index.html"))
     .replace("<title>ACLiSS</title>", () => "<title>ACLiSS 院内版プレビュー</title>")
     .replace(/ *<link rel="(icon|apple-touch-icon|manifest)"[^>]*>\n/g, () => "")
-    .replace(/src="icons\/icon-512\.png[^"]*"/, () => `src="${openingLogo}"`);
+    .replace(/data-src="opening\.mp4[^"]*"/, () => `data-src="${openingVideo}"`);
   const css = await readApp("app.css");
   const page = html
     .replace(/<link rel="stylesheet"[^>]*>/, () => `<style>${css}${PREVIEW_BAR_CSS}</style>`)
