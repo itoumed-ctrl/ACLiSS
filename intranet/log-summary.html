@@ -207,9 +207,53 @@
       .tile.alert strong {
         color: var(--warn);
       }
-      .tile .period {
-        font-size: 15px;
-        line-height: 1.35;
+      .tile .hint {
+        display: block;
+        margin-top: 2px;
+        font-size: 12.5px;
+        color: var(--ink-3);
+        font-variant-numeric: tabular-nums;
+      }
+      .period-line {
+        margin: 0 0 -4px;
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--ink-2);
+      }
+      /* 詳しい集計（ふだんはたたむ） */
+      .more > summary {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 4px 10px;
+        padding: 14px 16px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface);
+      }
+      .more > summary::-webkit-details-marker {
+        display: none;
+      }
+      .more > summary::before {
+        content: "▸";
+        color: var(--ink-3);
+        transition: transform 0.15s;
+      }
+      .more[open] > summary::before {
+        transform: rotate(90deg);
+      }
+      .more > summary small {
+        font-size: 12.5px;
+        font-weight: 400;
+        color: var(--ink-3);
+      }
+      .more[open] > summary {
+        margin-bottom: 16px;
+      }
+      .more-body {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
       }
 
       /* グラフ */
@@ -826,6 +870,7 @@
         let adminMode = false;
         let tab = "usage"; // 今開いている画面（期間を変えても同じ画面のまま）
         let kindFilter = ""; // ご意見箱の種類のしぼり込み（空 = すべて）
+        let moreOpen = false; // 「詳しい集計」を開いているか（期間を変えても開いたまま）
 
         // ご意見箱の「新着」：このPCで最後にご意見箱を開いた時より後に届いたもの。印はこのPCのブラウザにだけ残る
         const SEEN_KEY = "acliss-feedback-seen";
@@ -952,31 +997,37 @@
             <div class="panel" data-panel="opinions"${tab === "opinions" ? "" : " hidden"}>${opinionPanel(opinions, name, seen)}</div>
             <div class="panel" data-panel="login"${tab === "login" ? "" : " hidden"}>${loginHtml}</div>
             <div class="panel" data-panel="usage"${tab === "usage" ? "" : " hidden"}>
+            <p class="period-line">期間（日本時間）：${esc(longDay(first))} 〜 ${esc(longDay(last))}（${dayCount}日）</p>
             <div class="tiles">
-              <div class="tile"><p>期間（日本時間）</p><strong class="period">${esc(longDay(first))}<br>〜 ${esc(longDay(last))}</strong></div>
-              <div class="tile"><p>容器を開いた</p><strong>${views.length}<small>回</small></strong></div>
-              <div class="tile"><p>1日あたり</p><strong>${perDay}<small>回</small></strong></div>
+              <div class="tile"><p>容器を開いた</p><strong>${views.length}<small>回</small></strong><span class="hint">1日あたり ${perDay}回</span></div>
               <div class="tile"><p>アプリを開いた</p><strong>${opens.length}<small>回</small></strong></div>
               <div class="tile${missing.length ? " alert" : ""}"><p>見つからない容器コード</p><strong>${missing.length}<small>回</small></strong></div>
               <div class="tile${cams.length ? " alert" : ""}"><p>カメラが使えなかった</p><strong>${cams.length}<small>回</small></strong></div>
-              <div class="tile link" data-tab="opinions" role="button" tabindex="0" title="ご意見箱を開く"><p>ご意見箱 ›</p><strong>${opinions.length}<small>件</small></strong></div>
             </div>
-            <div class="charts">
-              <section class="card wide"><h2>日別：容器を開いた回数</h2><p class="sub">棒にカーソルを合わせると、その日のアプリを開いた回数も出ます</p>${vchart(daily, Math.max(1, Math.ceil(dayCount / 6)))}</section>
-              <section class="card"><h2>時間帯別：容器を開いた回数</h2><p class="sub">日本時間、期間の合計</p>${vchart(hourly, 3)}</section>
-              <section class="card"><h2>容器を開いた方法</h2><p class="sub">バーコードの割合が低い時は、カメラやラベルの状態を確認</p>${hbars(viaItems)}</section>
-              <section class="card wide"><h2>よく開かれた容器（上位10）</h2><p class="sub">${names ? "容器名は読み込んだ containers.csv から" : "containers.csv も選ぶと容器名が出ます"}</p>${hbars(topItems)}</section>
-            </div>
-            <div class="tables">
-              <section class="card"><h2>見つからなかった容器コード</h2><p class="sub">マスタの登録漏れや、ラベルの印字違いの確認に</p>${table([{ t: "容器コード" }, { t: "回数", n: 1 }, { t: "開いた方法" }], missingRows)}</section>
-              <section class="card"><h2>よく開かれたトリセツ</h2><p class="sub">ケンサのトリセツ（PDF）を開いた回数</p>${table([{ t: "ファイル名" }, { t: "回数", n: 1 }], manualRows)}</section>
-              <section class="card"><h2>よく見られたショート動画</h2><p class="sub">ACLiSS-Shorts で再生された回数（1回開くごとに1本1回まで）</p>${table([{ t: "ファイル名" }, { t: "回数", n: 1 }], shortRows)}</section>
-              <section class="card"><h2>カメラが使えなかった理由</h2><p class="sub">端末ごとに、アプリを開いて最初の1回だけ記録</p>${table([{ t: "理由" }, { t: "回数", n: 1 }], camRows)}</section>
-            </div>
-            <details class="card"><summary>すべての容器（表）</summary>${table(
-              [{ t: "容器コード" }, { t: "容器名" }, { t: "合計", n: 1 }, ...VIA_ORDER.map((k) => ({ t: VIA[k], n: 1 }))],
-              allRows,
-            )}</details>
+            <section class="card"><h2>日別：容器を開いた回数</h2><p class="sub">棒にカーソルを合わせると、その日のアプリを開いた回数も出ます</p>${vchart(daily, Math.max(1, Math.ceil(dayCount / 6)))}</section>
+            <section class="card"><h2>よく開かれた容器（上位10）</h2><p class="sub">${names ? "容器名は containers.csv から" : "containers.csv も選ぶと容器名が出ます"}</p>${hbars(topItems)}</section>
+            ${
+              missingRows.length
+                ? `<section class="card"><h2>見つからなかった容器コード</h2><p class="sub">マスタの登録漏れや、ラベルの印字違いの確認に</p>${table([{ t: "容器コード" }, { t: "回数", n: 1 }, { t: "開いた方法" }], missingRows)}</section>`
+                : ""
+            }
+            <details class="more"${moreOpen ? " open" : ""}><summary>詳しい集計<small>時間帯・開いた方法・トリセツ・ショート動画・カメラ・すべての容器</small></summary>
+              <div class="more-body">
+                <div class="charts">
+                  <section class="card"><h2>時間帯別：容器を開いた回数</h2><p class="sub">日本時間、期間の合計</p>${vchart(hourly, 3)}</section>
+                  <section class="card"><h2>容器を開いた方法</h2><p class="sub">バーコードの割合が低い時は、カメラやラベルの状態を確認</p>${hbars(viaItems)}</section>
+                </div>
+                <div class="tables">
+                  <section class="card"><h2>よく開かれたトリセツ</h2><p class="sub">ケンサのトリセツ（PDF）を開いた回数</p>${table([{ t: "ファイル名" }, { t: "回数", n: 1 }], manualRows)}</section>
+                  <section class="card"><h2>よく見られたショート動画</h2><p class="sub">ACLiSS-Shorts で再生された回数（1回開くごとに1本1回まで）</p>${table([{ t: "ファイル名" }, { t: "回数", n: 1 }], shortRows)}</section>
+                  <section class="card"><h2>カメラが使えなかった理由</h2><p class="sub">端末ごとに、アプリを開いて最初の1回だけ記録</p>${table([{ t: "理由" }, { t: "回数", n: 1 }], camRows)}</section>
+                </div>
+                <section class="card"><h2>すべての容器</h2><p class="sub">開いた回数の多い順</p>${table(
+                  [{ t: "容器コード" }, { t: "容器名" }, { t: "合計", n: 1 }, ...VIA_ORDER.map((k) => ({ t: VIA[k], n: 1 }))],
+                  allRows,
+                )}</section>
+              </div>
+            </details>
             <div class="actions"><button type="button" id="csv"${sample ? " disabled" : ""}>記録をCSVで保存（Excel用）</button>${
               sample ? `<span class="note">プレビューでは保存できません。院内のPCで開いたこのファイルでは保存できます。</span>` : ""
             }</div>
@@ -1055,6 +1106,13 @@
           if (e.target.closest && e.target.closest("[data-tip]") && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest("[data-tip]"))) tip.hidden = true;
         });
         window.addEventListener("scroll", () => (tip.hidden = true), { passive: true });
+        document.addEventListener(
+          "toggle",
+          (e) => {
+            if (e.target.classList && e.target.classList.contains("more")) moreOpen = e.target.open;
+          },
+          true,
+        );
         document.addEventListener("keydown", (e) => {
           if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches(".tile[data-tab]")) {
             e.preventDefault();
