@@ -24,16 +24,23 @@ if ($name -notmatch '^[A-Za-z0-9._-]{1,20}$') { throw 'ユーザー名は半角�
 $exists = [bool](Get-LocalUser -Name $name -ErrorAction SilentlyContinue)
 if (-not $exists) { $full = Read-Host '表示名（例: 検査部 山田）' }
 
-$pw = Read-Host 'パスワード（10文字以上・英大文字/小文字/数字を混ぜる。画面には出ません）' -AsSecureString
+$pw = Read-Host 'パスワード（10文字以上・英字と数字を混ぜる。画面には出ません）' -AsSecureString
 $pw2 = Read-Host 'もう一度同じパスワード' -AsSecureString
 if ((Plain $pw) -ne (Plain $pw2)) { throw 'パスワードが一致しません。もう一度やり直してください。' }
 if ((Plain $pw).Length -lt 10) { throw 'パスワードは10文字以上にしてください。' }
 
 if ($exists) {
-  Set-LocalUser -Name $name -Password $pw
+  try { Set-LocalUser -Name $name -Password $pw }
+  catch [Microsoft.PowerShell.Commands.InvalidPasswordException] {
+    throw 'このサーバーのパスワードの決まり（Windowsの「複雑さの要件」など）に合いませんでした。英大文字・記号を混ぜるか、もっと長くしてください。'
+  }
   Write-Host "「$name」のパスワードを変更しました。"
 } else {
-  New-LocalUser -Name $name -FullName $full -Description 'ACLiSS 管理者ページ用' -Password $pw -PasswordNeverExpires -UserMayNotChangePassword | Out-Null
+  try {
+    New-LocalUser -Name $name -FullName $full -Description 'ACLiSS 管理者ページ用' -Password $pw -PasswordNeverExpires -UserMayNotChangePassword | Out-Null
+  } catch [Microsoft.PowerShell.Commands.InvalidPasswordException] {
+    throw 'このサーバーのパスワードの決まり（Windowsの「複雑さの要件」など）に合いませんでした。英大文字・記号を混ぜるか、もっと長くしてください。'
+  }
   Write-Host "「$name」を作りました。"
 }
 if (-not (Get-LocalGroupMember -Group $group | Where-Object { $_.Name -like "*\$name" })) {
