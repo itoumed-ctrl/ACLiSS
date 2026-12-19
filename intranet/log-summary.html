@@ -89,6 +89,13 @@
         font-size: 13px;
         color: rgb(255 255 255 / 0.75);
       }
+      .band .back {
+        margin-left: auto;
+        color: #fff;
+        font-size: 13px;
+        font-weight: 700;
+        white-space: nowrap;
+      }
       main {
         display: flex;
         flex-direction: column;
@@ -1172,6 +1179,11 @@
               adminMode = true;
               document.title = "ACLiSS 管理者ページ";
               document.querySelector(".band-inner span").textContent = "管理者ページ";
+              const back = document.createElement("a");
+              back.href = "../";
+              back.className = "back";
+              back.textContent = "ACLiSSに戻る";
+              document.querySelector(".band-inner").append(back);
               drop.style.display = "none";
               adminbar.hidden = false;
               adminbar.append(document.getElementById("source"));

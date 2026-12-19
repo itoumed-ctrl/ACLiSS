@@ -38,6 +38,7 @@
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
     phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/>',
     message: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
     check: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/>',
     play: '<path d="M8 5l11 7-11 7z"/>',
     up: '<path d="M6 15l6-6 6 6"/>',
@@ -418,7 +419,12 @@
           "ACLiSS-Shorts",
           ["検体採取に関する", "ショート動画を見ます"],
         )}</nav><nav class="card list menu">${menuItem("#/phonebook", "menu-phonebook.png", "電話帳", "各検査部署へ電話します")}</nav>`
-      }<a class="footer-link" href="#/feedback">${icon("message")}ご意見箱（内容の誤り・ご要望）</a></div>`,
+      }<a class="footer-link" href="#/feedback">${icon("message")}ご意見箱（内容の誤り・ご要望）</a>${
+        // 管理者ページ（利用の記録とご意見を見る。ID・パスワードが要る）。プレビューでは見本のダッシュボードを開く
+        preview
+          ? html`<a class="footer-link admin-link" href="https://claude.ai/artifact/4P6aHi8wcdkdAWrdHFEyif" target="_blank" rel="noopener">${icon("lock")}管理者ページ</a>`
+          : html`<a class="footer-link admin-link" href="admin/">${icon("lock")}管理者ページ</a>`
+      }</div>`,
       mount: scanner.mount,
     };
   }

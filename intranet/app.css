@@ -710,6 +710,18 @@ a.row:active {
   width: 1.125rem;
   height: 1.125rem;
 }
+/* 管理者ページの入口：ご意見箱のすぐ下に、さらに目立たなく */
+.footer-link.admin-link {
+  min-height: 40px;
+  margin-top: -0.5rem;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.footer-link.admin-link .icon svg {
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
 .lead {
   margin-top: -0.5rem;
   color: var(--ink-2);
