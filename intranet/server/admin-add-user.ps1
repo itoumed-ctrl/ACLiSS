@@ -24,7 +24,7 @@ if ($name -notmatch '^[A-Za-z0-9._-]{1,20}$') { throw 'ユーザー名は半角�
 $exists = [bool](Get-LocalUser -Name $name -ErrorAction SilentlyContinue)
 if (-not $exists) { $full = Read-Host '表示名（例: 検査部 山田）' }
 
-$pw = Read-Host 'パスワード（10文字以上・英字と数字を混ぜる。画面には出ません）' -AsSecureString
+$pw = Read-Host 'パスワード（10文字以上・英大文字/小文字/数字を混ぜる。画面には出ません）' -AsSecureString
 $pw2 = Read-Host 'もう一度同じパスワード' -AsSecureString
 if ((Plain $pw) -ne (Plain $pw2)) { throw 'パスワードが一致しません。もう一度やり直してください。' }
 if ((Plain $pw).Length -lt 10) { throw 'パスワードは10文字以上にしてください。' }
